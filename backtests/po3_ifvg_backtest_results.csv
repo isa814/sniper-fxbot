@@ -1,0 +1,5 @@
+symbol,timeframe,total_trades,wins,losses,win_rate,starting_balance,ending_balance,net_profit_loss,maximum_drawdown,profit_factor
+EURUSD,M5,0,0,0,0,100.0,100.0,0.0,0.0,0
+GBPUSD,M5,1,0,1,0.0,100.0,99.0,-1.0,1.0,0
+USDJPY,M5,1,1,0,100.0,100.0,102.0,2.0,0.0,0
+XAUUSD,M5,2,1,1,50.0,100.0,100.98,0.98,1.0,1.98

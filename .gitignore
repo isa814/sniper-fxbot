@@ -1,0 +1,19 @@
+# Python cache files
+__pycache__/
+*.py[cod]
+
+# Virtual environments
+venv/
+.venv/
+forexBot/venv/
+
+# Local secrets
+.env
+
+# Logs and generated data
+logs/*.log
+data/*.csv
+data/*.parquet
+
+# Editor files
+.vscode/

@@ -1,0 +1,17 @@
+date,symbol,scans,accumulation_count,sweep_count,displacement_count,fvg_count,ifvg_flip_count,ifvg_retest_count,valid_signals,trades_sent,most_common_rejection
+2026-07-27,EURUSD,132,99,87,59,132,58,0,0,0,Price is still inside accumulation.
+2026-07-27,GBPUSD,132,112,104,47,132,47,5,0,0,No strong displacement after manipulation.
+2026-07-27,USDJPY,132,107,103,64,132,60,4,0,0,No strong displacement after manipulation.
+2026-07-27,XAUUSD,132,111,95,35,132,35,3,0,0,No strong displacement after manipulation.
+2026-07-29,EURUSD,159,159,159,102,159,102,3,0,0,No iFVG retest confirmation.
+2026-07-29,GBPUSD,159,150,150,86,159,74,0,0,0,No strong displacement after manipulation.
+2026-07-29,USDJPY,159,139,135,72,159,72,4,0,0,No strong displacement after manipulation.
+2026-07-29,XAUUSD,159,159,158,26,159,6,0,0,0,No strong displacement after manipulation.
+2026-07-31,EURUSD,140,84,84,52,140,52,1,0,0,No clear balanced accumulation range detected.
+2026-07-31,GBPUSD,140,112,112,76,140,76,0,0,0,Price is still inside accumulation.
+2026-07-31,USDJPY,140,95,95,35,140,35,0,0,0,No strong displacement after manipulation.
+2026-07-31,XAUUSD,140,132,124,100,140,72,2,0,0,Price is still inside accumulation.
+2026-08-25,EURUSD,224,208,200,74,224,62,1,0,0,No strong displacement after manipulation.
+2026-08-25,GBPUSD,224,189,148,104,224,104,3,0,0,No iFVG retest confirmation.
+2026-08-25,USDJPY,224,192,189,106,224,91,0,0,0,No strong displacement after manipulation.
+2026-08-25,XAUUSD,224,205,184,108,224,100,6,0,0,No strong displacement after manipulation.

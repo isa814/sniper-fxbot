@@ -1,0 +1,66 @@
+//@version=6
+strategy("XAUUSD M1 Session Scalper Strategy [Research]", overlay=true, pyramiding=0, initial_capital=10000, default_qty_type=strategy.percent_of_equity, default_qty_value=1, commission_type=strategy.commission.percent, commission_value=0.01, slippage=2, process_orders_on_close=true)
+
+int fastLen = input.int(9, "Fast EMA", minval=1)
+int slowLen = input.int(21, "Slow EMA", minval=2)
+int rsiLen = input.int(7, "RSI length", minval=2)
+float rsiBull = input.float(55, "RSI BUY trigger", minval=50, maxval=80)
+float rsiBear = input.float(45, "RSI SELL trigger", minval=20, maxval=50)
+int adxLen = input.int(14, "DI length", minval=2)
+int adxSmooth = input.int(14, "ADX smoothing", minval=2)
+float minAdx = input.float(18, "Minimum ADX", minval=0)
+int atrLen = input.int(14, "ATR length", minval=2)
+float minAtrPct = input.float(0.015, "Minimum ATR as % of price", minval=0, step=0.001)
+float stopAtr = input.float(1.2, "Stop (ATR)", minval=0.1, step=0.1)
+float targetAtr = input.float(1.8, "Target (ATR)", minval=0.1, step=0.1)
+int cooldownBars = input.int(5, "Bars between entries", minval=0)
+string sessionTz = input.string("Etc/UTC", "Session timezone")
+string londonSession = input.session("0700-1200", "London session")
+string newYorkSession = input.session("1200-1700", "New York session")
+bool tradeLondon = input.bool(true, "Trade London")
+bool tradeNewYork = input.bool(true, "Trade New York")
+bool closeAtSessionEnd = input.bool(true, "Close outside enabled sessions")
+
+float emaFast = ta.ema(close, fastLen)
+float emaSlow = ta.ema(close, slowLen)
+float vwapValue = ta.vwap(hlc3)
+float rsiValue = ta.rsi(close, rsiLen)
+float atrValue = ta.atr(atrLen)
+float atrPct = close != 0 ? atrValue / close * 100 : 0
+[plusDi, minusDi, adxValue] = ta.dmi(adxLen, adxSmooth)
+
+bool inLondon = not na(time(timeframe.period, londonSession, sessionTz))
+bool inNewYork = not na(time(timeframe.period, newYorkSession, sessionTz))
+bool sessionAllowed = (tradeLondon and inLondon) or (tradeNewYork and inNewYork)
+bool longSetup = emaFast > emaSlow and emaFast > emaFast[1] and emaSlow >= emaSlow[1] and close > vwapValue and ta.crossover(rsiValue, rsiBull) and adxValue >= minAdx and plusDi > minusDi and atrPct >= minAtrPct
+bool shortSetup = emaFast < emaSlow and emaFast < emaFast[1] and emaSlow <= emaSlow[1] and close < vwapValue and ta.crossunder(rsiValue, rsiBear) and adxValue >= minAdx and minusDi > plusDi and atrPct >= minAtrPct
+
+var int lastEntryBar = na
+bool cooldownOk = na(lastEntryBar) or bar_index - lastEntryBar > cooldownBars
+bool enterLong = barstate.isconfirmed and sessionAllowed and cooldownOk and longSetup and strategy.position_size == 0
+bool enterShort = barstate.isconfirmed and sessionAllowed and cooldownOk and shortSetup and strategy.position_size == 0
+
+var float tradeAtr = na
+if enterLong
+    tradeAtr := atrValue
+    lastEntryBar := bar_index
+    strategy.entry("Long", strategy.long)
+if enterShort
+    tradeAtr := atrValue
+    lastEntryBar := bar_index
+    strategy.entry("Short", strategy.short)
+
+if strategy.position_size > 0 and not na(tradeAtr)
+    strategy.exit("Long SL/TP", "Long", stop=strategy.position_avg_price - tradeAtr * stopAtr, limit=strategy.position_avg_price + tradeAtr * targetAtr)
+if strategy.position_size < 0 and not na(tradeAtr)
+    strategy.exit("Short SL/TP", "Short", stop=strategy.position_avg_price + tradeAtr * stopAtr, limit=strategy.position_avg_price - tradeAtr * targetAtr)
+if closeAtSessionEnd and not sessionAllowed and strategy.position_size != 0
+    strategy.close_all(comment="Session end")
+
+plot(emaFast, "Fast EMA", color=color.aqua, linewidth=2)
+plot(emaSlow, "Slow EMA", color=color.fuchsia, linewidth=2)
+plot(vwapValue, "Session VWAP", color=color.yellow, linewidth=2)
+bgcolor(inNewYork ? color.new(color.orange, 92) : inLondon ? color.new(color.blue, 92) : na)
+plotshape(enterLong, title="BUY", text="BUY", style=shape.labelup, location=location.belowbar, color=color.lime, textcolor=color.black)
+plotshape(enterShort, title="SELL", text="SELL", style=shape.labeldown, location=location.abovebar, color=color.red, textcolor=color.white)
+

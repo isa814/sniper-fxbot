@@ -1,0 +1,4 @@
+timestamp,bot_mode,active_strategy,live_trading_enabled,demo_auto_trading_enabled,account_login,account_type,symbols_scanned,signals_found,trades_placed,trades_blocked,blocked_reason
+2026-06-15T19:05:18,SCANNER,PO3_IFVG,False,True,108293542,DEMO,4,0,0,0,Scanner mode prints signals only.
+2026-06-16T15:32:27,DEMO_AUTO,PO3_IFVG,False,True,108293542,DEMO,4,0,0,0,No valid signal found
+2026-06-16T22:46:19,DEMO_AUTO,PO3_IFVG,False,True,108293542,DEMO,4,0,0,0,No valid signal found

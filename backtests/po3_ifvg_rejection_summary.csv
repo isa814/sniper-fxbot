@@ -1,0 +1,11 @@
+filter,rejected_false_count,passed_true_count,total_rejected_setups
+accumulation_detected,710,1379,2089
+sweep_detected,824,1265,2089
+displacement_confirmed,1384,705,2089
+fvg_detected,1384,705,2089
+ifvg_flip_confirmed,1647,442,2089
+ifvg_retest_confirmed,2046,43,2089
+session_valid,2064,25,2089
+bias_valid,2085,4,2089
+spread_valid,2046,43,2089
+rr_valid,2089,0,2089

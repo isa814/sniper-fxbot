@@ -1,0 +1,175 @@
+//@version=6
+indicator("Exness XAUUSD M1 Scalper [Research]", shorttitle="Exness XAU M1", overlay=true, max_lines_count=500, max_labels_count=500)
+
+string groupTrend = "Trend & Momentum"
+int fastLen = input.int(9, "Fast EMA", minval=1, group=groupTrend)
+int slowLen = input.int(21, "Slow EMA", minval=2, group=groupTrend)
+int rsiLen = input.int(7, "RSI length", minval=2, group=groupTrend)
+float rsiBull = input.float(55.0, "RSI BUY trigger", minval=50, maxval=80, step=0.5, group=groupTrend)
+float rsiBear = input.float(45.0, "RSI SELL trigger", minval=20, maxval=50, step=0.5, group=groupTrend)
+bool useVwap = input.bool(true, "Require VWAP agreement", group=groupTrend)
+
+string groupRegime = "Regime Filters"
+int adxLen = input.int(14, "DI length", minval=2, group=groupRegime)
+int adxSmooth = input.int(14, "ADX smoothing", minval=2, group=groupRegime)
+float minAdx = input.float(18.0, "Minimum ADX", minval=0, step=0.5, group=groupRegime)
+bool useAdx = input.bool(true, "Enable ADX filter", group=groupRegime)
+int atrLen = input.int(14, "ATR length", minval=2, group=groupRegime)
+float minAtrPct = input.float(0.015, "Minimum ATR as % of price", minval=0, step=0.001, group=groupRegime)
+bool useAtr = input.bool(true, "Enable ATR filter", group=groupRegime)
+
+string groupSession = "Exness Sessions"
+string sessionTz = input.string("Etc/UTC", "Session timezone", group=groupSession, tooltip="Keep this aligned with the Exness/TradingView chart feed you are testing.")
+string asiaSession = input.session("0000-0700", "Asia session", group=groupSession)
+string londonSession = input.session("0700-1200", "London session", group=groupSession)
+string newYorkSession = input.session("1200-1700", "New York session", group=groupSession)
+bool tradeAsia = input.bool(false, "Allow Asia signals", group=groupSession)
+bool tradeLondon = input.bool(true, "Allow London signals", group=groupSession)
+bool tradeNewYork = input.bool(true, "Allow New York signals", group=groupSession)
+bool showSessionBg = input.bool(true, "Shade active sessions", group=groupSession)
+bool showDividers = input.bool(true, "Draw session divider lines", group=groupSession)
+
+string groupRisk = "Signal & Risk Display"
+int cooldownBars = input.int(5, "Bars between signals", minval=0, group=groupRisk)
+float stopAtr = input.float(1.2, "Suggested stop (ATR)", minval=0.1, step=0.1, group=groupRisk)
+float targetAtr = input.float(1.8, "Suggested target (ATR)", minval=0.1, step=0.1, group=groupRisk)
+bool showRisk = input.bool(true, "Plot latest signal entry/SL/TP", group=groupRisk)
+
+float emaFast = ta.ema(close, fastLen)
+float emaSlow = ta.ema(close, slowLen)
+float sessionVwap = ta.vwap(hlc3)
+float rsiValue = ta.rsi(close, rsiLen)
+float atrValue = ta.atr(atrLen)
+float atrPct = 0.0
+if close != 0
+    atrPct := atrValue / close * 100
+[plusDi, minusDi, adxValue] = ta.dmi(adxLen, adxSmooth)
+
+bool inAsia = not na(time(timeframe.period, asiaSession, sessionTz))
+bool inLondon = not na(time(timeframe.period, londonSession, sessionTz))
+bool inNewYork = not na(time(timeframe.period, newYorkSession, sessionTz))
+bool sessionAllowed = (tradeAsia and inAsia) or (tradeLondon and inLondon) or (tradeNewYork and inNewYork)
+
+bool asiaStart = inAsia and not inAsia[1]
+bool londonStart = inLondon and not inLondon[1]
+bool newYorkStart = inNewYork and not inNewYork[1]
+
+if showDividers and asiaStart
+    line.new(bar_index, low, bar_index, high, extend=extend.both, color=color.new(color.silver, 50), style=line.style_dotted)
+if showDividers and londonStart
+    line.new(bar_index, low, bar_index, high, extend=extend.both, color=color.new(color.blue, 25), style=line.style_dashed)
+if showDividers and newYorkStart
+    line.new(bar_index, low, bar_index, high, extend=extend.both, color=color.new(color.orange, 20), style=line.style_dashed)
+
+color sessionColor = na
+if inAsia
+    sessionColor := color.new(color.gray, 93)
+if inLondon
+    sessionColor := color.new(color.blue, 91)
+if inNewYork
+    sessionColor := color.new(color.orange, 91)
+
+color visibleSessionColor = na
+if showSessionBg
+    visibleSessionColor := sessionColor
+bgcolor(visibleSessionColor, title="Session shading")
+
+bool bullishTrend = emaFast > emaSlow and emaFast > emaFast[1] and emaSlow >= emaSlow[1]
+bool bearishTrend = emaFast < emaSlow and emaFast < emaFast[1] and emaSlow <= emaSlow[1]
+bool bullishLocation = not useVwap or close > sessionVwap
+bool bearishLocation = not useVwap or close < sessionVwap
+bool trendStrengthOk = not useAdx or (adxValue >= minAdx and plusDi > minusDi)
+bool bearStrengthOk = not useAdx or (adxValue >= minAdx and minusDi > plusDi)
+bool volatilityOk = not useAtr or atrPct >= minAtrPct
+bool bullishImpulse = ta.crossover(rsiValue, rsiBull)
+bool bearishImpulse = ta.crossunder(rsiValue, rsiBear)
+
+var int lastSignalBar = na
+bool cooldownOk = na(lastSignalBar) or bar_index - lastSignalBar > cooldownBars
+bool buySignal = barstate.isconfirmed and sessionAllowed and cooldownOk and bullishTrend and bullishLocation and bullishImpulse and trendStrengthOk and volatilityOk
+bool sellSignal = barstate.isconfirmed and sessionAllowed and cooldownOk and bearishTrend and bearishLocation and bearishImpulse and bearStrengthOk and volatilityOk
+
+if buySignal or sellSignal
+    lastSignalBar := bar_index
+
+plot(emaFast, "Fast EMA", color=color.aqua, linewidth=2)
+plot(emaSlow, "Slow EMA", color=color.fuchsia, linewidth=2)
+plot(sessionVwap, "VWAP", color=color.yellow, linewidth=2)
+plotshape(buySignal, title="BUY", text="BUY", style=shape.labelup, location=location.belowbar, color=color.lime, textcolor=color.black, size=size.small)
+plotshape(sellSignal, title="SELL", text="SELL", style=shape.labeldown, location=location.abovebar, color=color.red, textcolor=color.white, size=size.small)
+
+var float latestEntry = na
+var float latestStop = na
+var float latestTarget = na
+if buySignal
+    latestEntry := close
+    latestStop := close - atrValue * stopAtr
+    latestTarget := close + atrValue * targetAtr
+if sellSignal
+    latestEntry := close
+    latestStop := close + atrValue * stopAtr
+    latestTarget := close - atrValue * targetAtr
+
+float visibleEntry = na
+float visibleStop = na
+float visibleTarget = na
+if showRisk
+    visibleEntry := latestEntry
+    visibleStop := latestStop
+    visibleTarget := latestTarget
+
+plot(visibleEntry, "Latest entry", color=color.white, style=plot.style_linebr)
+plot(visibleStop, "Suggested stop", color=color.red, style=plot.style_linebr)
+plot(visibleTarget, "Suggested target", color=color.lime, style=plot.style_linebr)
+
+alertcondition(buySignal, "EXNESS XAUUSD M1 BUY", "Confirmed Exness XAUUSD M1 BUY research signal")
+alertcondition(sellSignal, "EXNESS XAUUSD M1 SELL", "Confirmed Exness XAUUSD M1 SELL research signal")
+
+string tickerUpper = str.upper(syminfo.ticker)
+bool looksLikeExnessXau = str.contains(tickerUpper, "XAUUSD") or str.contains(tickerUpper, "GOLD")
+bool wrongTimeframe = not (timeframe.isminutes and timeframe.multiplier == 1)
+bool wrongSymbol = not looksLikeExnessXau
+var table status = table.new(position.top_right, 2, 5, bgcolor=color.new(color.black, 15), border_width=1)
+if barstate.islast
+    string readyText = "READY"
+    color readyColor = color.lime
+    if wrongTimeframe or wrongSymbol
+        readyText := "CHECK CHART"
+        readyColor := color.yellow
+
+    string sessionText = "Off"
+    if inAsia
+        sessionText := "Asia"
+    if inLondon
+        sessionText := "London"
+    if inNewYork
+        sessionText := "New York"
+
+    string trendText = "Neutral"
+    color trendColor = color.silver
+    if bullishTrend
+        trendText := "Bullish"
+        trendColor := color.lime
+    if bearishTrend
+        trendText := "Bearish"
+        trendColor := color.red
+
+    string warningText = "Research only"
+    color warningColor = color.orange
+    if wrongSymbol
+        warningText := "Use Exness XAUUSD"
+        warningColor := color.yellow
+    if wrongTimeframe
+        warningText := "Use 1-minute"
+        warningColor := color.yellow
+
+    table.cell(status, 0, 0, "EXNESS XAU M1", text_color=color.white, bgcolor=color.new(color.blue, 40))
+    table.cell(status, 1, 0, readyText, text_color=readyColor, bgcolor=color.new(color.blue, 40))
+    table.cell(status, 0, 1, "Session", text_color=color.silver)
+    table.cell(status, 1, 1, sessionText, text_color=color.white)
+    table.cell(status, 0, 2, "Trend", text_color=color.silver)
+    table.cell(status, 1, 2, trendText, text_color=trendColor)
+    table.cell(status, 0, 3, "RSI / ADX", text_color=color.silver)
+    table.cell(status, 1, 3, str.tostring(rsiValue, "#.0") + " / " + str.tostring(adxValue, "#.0"), text_color=color.white)
+    table.cell(status, 0, 4, "Warning", text_color=color.silver)
+    table.cell(status, 1, 4, warningText, text_color=warningColor)
